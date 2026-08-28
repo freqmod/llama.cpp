@@ -310,7 +310,28 @@ class _QwenMtpMixin:
         key = next((k for k in ["n_layers", "num_hidden_layers", "n_layer", "num_layers"] if k in hparams), None)
         type(self)._original_block_count = hparams.get(key)
         type(self).opt_num_mtp_layers = 0
-        return super().index_tensors(remote_hf_model_id=remote_hf_model_id)  # ty: ignore[unresolved-attribute]
+        tensors = super().index_tensors(remote_hf_model_id=remote_hf_model_id)  # ty: ignore[unresolved-attribute]
+
+        if self.mtp_only and (weight_map := getattr(self, "_index_weight_map", None)):
+            # the draft GGUF reuses trunk tensors that usually sit in shards far from the mtp.* ones,
+            # so a partial download can index fine yet produce an unloadable file; point at the gaps
+            tied = hparams.get("tie_word_embeddings", False)
+            keep = ("model.embed_tokens.weight", "embed_tokens.weight",
+                    "model.norm.weight", "norm.weight", "lm_head.weight")
+            missing: dict[str, int] = {}
+            for raw, shard in weight_map.items():
+                norm = raw.replace("language_model.", "")
+                if not (norm.removeprefix("model.").startswith("mtp.") or norm in keep):
+                    continue
+                if norm == "lm_head.weight" and tied:
+                    continue
+                if not (self.dir_model / shard).is_file():
+                    missing[shard] = missing.get(shard, 0) + 1
+            if missing:
+                files = ", ".join(f"{s} ({n} tensor{'s' if n > 1 else ''})" for s, n in sorted(missing.items()))
+                raise ValueError(
+                    f"--mtp export needs shards that are not on disk, download them and retry: {files}")
+        return tensors
 
     @classmethod
     def filter_tensors(cls, item):

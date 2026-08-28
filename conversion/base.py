@@ -241,12 +241,24 @@ class ModelBase:
                     if weight_map is None or not isinstance(weight_map, dict):
                         raise ValueError(f"Can't load 'weight_map' from {index_name!r}")
                     tensor_names_from_index.update(weight_map.keys())
+                    self._index_weight_map = weight_map
                     part_dict: dict[str, None] = dict.fromkeys(weight_map.values(), None) # ty: ignore[invalid-assignment]
                     part_names = sorted(part_dict.keys())
             else:
                 weight_map = {}
         else:
             weight_map = {}
+
+        # a partial download has fewer parts on disk than the index lists; only a draft-only export
+        # can proceed with the present ones, a full conversion would come out incomplete
+        present_parts = [p for p in part_names if (self.dir_model / p).is_file()]
+        if len(present_parts) < len(part_names):
+            missing_files = sorted(set(part_names).difference(present_parts))
+            if not self.mtp_only:
+                raise ValueError(f"Missing or incomplete model files: {missing_files}")
+            logger.warning(f"gguf: {len(missing_files)} model parts listed in the index are not on disk, "
+                           f"indexing only the {len(present_parts)} present parts")
+            part_names = present_parts
 
         for part_name in part_names:
             logger.info(f"gguf: indexing model part '{part_name}'")
@@ -278,11 +290,13 @@ class ModelBase:
                         tname, tgen = titem
                         tensors[tname] = tgen
 
-        # verify tensor name presence and identify potentially missing files
+        # verify tensor name presence and identify potentially missing files;
+        # compare only against the parts that were actually indexed, as some may be absent on disk
         if len(tensor_names_from_index) > 0:
-            if len(tensor_names_from_parts.symmetric_difference(tensor_names_from_index)) > 0:
-                missing = sorted(tensor_names_from_index.difference(tensor_names_from_parts))
-                extra = sorted(tensor_names_from_parts.difference(tensor_names_from_index))
+            indexed_tensor_names = {t for t, p in weight_map.items() if p in part_names}
+            if len(tensor_names_from_parts.symmetric_difference(indexed_tensor_names)) > 0:
+                missing = sorted(indexed_tensor_names.difference(tensor_names_from_parts))
+                extra = sorted(tensor_names_from_parts.difference(indexed_tensor_names))
                 missing_files = sorted(set(weight_map[n] for n in missing if n in weight_map))
                 if len(extra) == 0 and len(missing_files) > 0:
                     raise ValueError(f"Missing or incomplete model files: {missing_files}\n"
