@@ -1,0 +1,44 @@
+Run: hf download Qwen/Qwen3.8-Flash-Next
+and all the files below:
+then transform and quantize as in
+https://github.com/ggml-org/llama.cpp/pull/27836 using the patched script here
+
+chat_template.jinja
+config.json
+generation_config.json
+model-00037-of-00131.safetensors
+model-00041-of-00131.safetensors
+model-00043-of-00131.safetensors
+model-00047-of-00131.safetensors
+model-00049-of-00131.safetensors
+model-00053-of-00131.safetensors
+model-00057-of-00131.safetensors
+model-00060-of-00131.safetensors
+model-00062-of-00131.safetensors
+model-00066-of-00131.safetensors
+model-00070-of-00131.safetensors
+model-00072-of-00131.safetensors
+model-00076-of-00131.safetensors
+model-00078-of-00131.safetensors
+model-00082-of-00131.safetensors
+model-00086-of-00131.safetensors
+model-00088-of-00131.safetensors
+model-00090-of-00131.safetensors
+model-00094-of-00131.safetensors
+model-00100-of-00131.safetensors
+model-00102-of-00131.safetensors
+model-00106-of-00131.safetensors
+model-00108-of-00131.safetensors
+model-00112-of-00131.safetensors
+model-00114-of-00131.safetensors
+model-00118-of-00131.safetensors
+model-00120-of-00131.safetensors
+model-00124-of-00131.safetensors
+model-00130-of-00131.safetensors
+model-00131-of-00131.safetensors
+model.safetensors.index.json
+mtp-convert.log
+preprocessor_config.json
+tokenizer_config.json
+tokenizer.json
+video_preprocessor_config.json
